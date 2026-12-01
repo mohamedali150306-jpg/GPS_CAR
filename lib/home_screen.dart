@@ -273,7 +273,6 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       backgroundColor: AppTheme.bgPrimary,
       body: SafeArea(
-        bottom: false,
         child: Column(
           children: [
             _TopBar(
@@ -286,16 +285,23 @@ class _HomeScreenState extends State<HomeScreen> {
               lowBattAlert: _link.lowBattAlert,
               onUsbTap: _toggleLink,
             ),
+            // Keep live sensor readings on screen while the main page scrolls.
+            Padding(
+              key: _sensorKey,
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+              child: SensorCard(
+                front: _link.distFront,
+                right: _link.distRight,
+                back: _link.distBack,
+                left: _link.distLeft,
+                connected: connected && _link.carOnline,
+              ),
+            ),
             Expanded(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    flex: 4,
-                    child: ListView(
+              child: ListView(
                 key: _homeKey,
                 controller: _scrollController,
-                padding: const EdgeInsets.fromLTRB(12, 10, 12, 20),
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 20),
                 children: [
                   ModeCard(
                     current: _selected,
@@ -304,73 +310,54 @@ class _HomeScreenState extends State<HomeScreen> {
                     onChanged: _onModeChanged,
                     onActivate: _activateMode,
                   ),
-                  const SizedBox(height: 10),
-                  _CompactManualCard(
-                    enabled: connected && _activeMode == CarMode.manual,
-                    onDrive: _link.drive,
-                    onStop: _gps.stopAll,
-                  ),
-                  const SizedBox(height: 10),
-                  _QuickGpsCard(
-                    connected: connected,
-                    active: _activeMode == CarMode.gps,
-                    destination: _selectedDestination,
-                    onSelectDestination: _selectDestination,
-                    onTravel: _travelToDestination,
-                    onReturn: _returnToPhone,
-                    onAdvanced: _openAdvancedGps,
-                  ),
-                  const SizedBox(height: 10),
-                  _EmergencyStopButton(enabled: connected, onTap: _gps.stopAll),
-                  const SizedBox(height: 10),
-                  CommandPanelCard(
-                    link: _link,
-                    gps: _gps,
-                    mapPoint: _selectedDestination,
-                    onStop: _gps.stopAll,
-                  ),
-                  const SizedBox(height: 10),
-                  Container(
-                    key: _sensorKey,
-                    child: SensorCard(
-                      front: _link.distFront,
-                      right: _link.distRight,
-                      back: _link.distBack,
-                      left: _link.distLeft,
-                      connected: connected && _link.carOnline,
+                  const SizedBox(height: 12),
+                  if (_selected == CarMode.manual) ...[
+                    _CompactManualCard(
+                      enabled: connected && _activeMode == CarMode.manual,
+                      onDrive: _link.drive,
+                      onStop: _gps.stopAll,
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                  Container(key: _logKey, child: LogCard(logs: _link.logs)),
-                ],
-              ),
-                  ),
-                  Expanded(
-                    flex: 6,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(0, 10, 12, 10),
-                      child: LayoutBuilder(
-                        builder: (context, box) => Container(
-                          key: _mapKey,
-                          child: LiveMapCard(
-                            link: _link,
-                            gps: _gps,
-                            gpsMode: _activeMode == CarMode.gps,
-                            height: box.maxHeight,
-                            showNavigationActions: false,
-                            onDestinationSelected: _onMapDestinationSelected,
-                          ),
-                        ),
+                  ] else ...[
+                    _QuickGpsCard(
+                      connected: connected,
+                      active: _activeMode == CarMode.gps,
+                      destination: _selectedDestination,
+                      onSelectDestination: _selectDestination,
+                      onTravel: _travelToDestination,
+                      onReturn: _returnToPhone,
+                      onAdvanced: _openAdvancedGps,
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      key: _mapKey,
+                      height: 390,
+                      child: LiveMapCard(
+                        link: _link,
+                        gps: _gps,
+                        gpsMode: _activeMode == CarMode.gps,
+                        height: 390,
+                        showNavigationActions: false,
+                        onDestinationSelected: _onMapDestinationSelected,
                       ),
                     ),
-                  ),
+                    const SizedBox(height: 12),
+                    CommandPanelCard(
+                      link: _link,
+                      gps: _gps,
+                      mapPoint: _selectedDestination,
+                      onStop: _gps.stopAll,
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  _EmergencyStopButton(enabled: connected, onTap: _gps.stopAll),
+                  const SizedBox(height: 12),
+                  Container(key: _logKey, child: LogCard(logs: _link.logs)),
                 ],
               ),
             ),
           ],
         ),
       ),
-      bottomNavigationBar: _BottomNavBar(selectedIndex: _selectedNav, onTap: _onBottomNav),
     );
   }
 }
