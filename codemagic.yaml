@@ -1,3 +1,4 @@
+
 workflows:
   android-workflow:
     name: RoboCar Android Build
@@ -8,25 +9,40 @@ workflows:
       java: 17
 
     scripts:
-      - name: Check Flutter and Java versions
+      - name: 1. Check build environment
         script: |
+          set -euxo pipefail
+          echo "Checking Flutter..."
           flutter --version
+          echo "Checking Java..."
           java -version
+          echo "Checking Android SDK..."
+          flutter doctor -v
 
-      - name: Run setup script
-        script: bash scripts/setup.sh
+      - name: 2. Prepare Gradle wrapper
+        script: |
+          set -euxo pipefail
+          bash scripts/setup.sh
+          ls -lh android/gradle/wrapper/
 
-      - name: Get packages
-        script: flutter pub get
+      - name: 3. Clean previous build
+        script: |
+          set -euxo pipefail
+          flutter clean
 
-      - name: Analyze code
-        script: flutter analyze --no-fatal-infos || true
+      - name: 4. Get Flutter dependencies
+        script: |
+          set -euxo pipefail
+          flutter pub get --verbose
 
-      - name: Build release APK
-        script: flutter build apk --release
+      - name: 5. Build release APK
+        script: |
+          set -euxo pipefail
+          flutter build apk --release --verbose
 
     artifacts:
-      - build/**/*.apk
+      - build/app/outputs/flutter-apk/app-release.apk
+      - build/app/outputs/flutter-apk/*.apk
 
     publishing:
       email:
