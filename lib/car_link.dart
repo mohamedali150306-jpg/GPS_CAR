@@ -294,7 +294,7 @@ class CarLink extends ChangeNotifier {
     final b = m['battery'];
     if (b is Map) {
       batteryVolts = (b['v'] as num?)?.toDouble() ?? batteryVolts;
-      batteryPct = ((b['pct'] as num?)?.toInt() ?? batteryPct).clamp(0, 100);
+      batteryPct = ((b['pct'] as num?)?.toInt() ?? batteryPct).clamp(0, 100).toInt();
       lowBattAlert = b['low'] == true;
     }
     final d = m['dist'];

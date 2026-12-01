@@ -1,48 +1,60 @@
-
 workflows:
   android-workflow:
     name: RoboCar Android Build
+    # Linux is not selectable on this account. Use the available Apple M2 machine.
+    instance_type: mac_mini_m2
     max_build_duration: 60
+
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
 
     environment:
       flutter: 3.24.5
       java: 17
 
+    cache:
+      cache_paths:
+        - $HOME/.pub-cache
+        - $HOME/.gradle/caches
+
     scripts:
-      - name: 1. Check build environment
+      - name: Check build environment
         script: |
           set -euxo pipefail
-          echo "Checking Flutter..."
           flutter --version
-          echo "Checking Java..."
           java -version
-          echo "Checking Android SDK..."
-          flutter doctor -v
+          echo "JAVA_HOME=${JAVA_HOME:-not-set}"
 
-      - name: 2. Prepare Gradle wrapper
+      - name: Prepare Gradle wrapper
         script: |
           set -euxo pipefail
           bash scripts/setup.sh
-          ls -lh android/gradle/wrapper/
 
-      - name: 3. Clean previous build
+      - name: Clean previous build
         script: |
           set -euxo pipefail
           flutter clean
 
-      - name: 4. Get Flutter dependencies
+      - name: Get Flutter dependencies
         script: |
           set -euxo pipefail
-          flutter pub get --verbose
+          flutter pub get
 
-      - name: 5. Build release APK
+      - name: Analyze Dart code
+        script: |
+          flutter analyze --no-fatal-infos || true
+
+      - name: Build release APK
         script: |
           set -euxo pipefail
           flutter build apk --release --verbose
 
     artifacts:
       - build/app/outputs/flutter-apk/app-release.apk
-      - build/app/outputs/flutter-apk/*.apk
 
     publishing:
       email:

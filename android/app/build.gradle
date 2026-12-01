@@ -1,4 +1,3 @@
-
 plugins {
     id "com.android.application"
     id "org.jetbrains.kotlin.android"
@@ -7,18 +6,13 @@ plugins {
 
 android {
     namespace "com.example.robocar_controller"
-
     compileSdk 34
 
     defaultConfig {
         applicationId "com.example.robocar_controller"
-
         minSdk 21
-
         targetSdk 34
-
         versionCode 1
-
         versionName "1.0"
     }
 
@@ -33,6 +27,7 @@ android {
 
     buildTypes {
         release {
+            // Debug signing is suitable for testing the APK, not Play Store publishing.
             signingConfig signingConfigs.debug
         }
     }

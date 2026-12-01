@@ -84,7 +84,7 @@ class _ManualControlCardState extends State<ManualControlCard> {
 
   void _changeSpeed(int delta) {
     // The repeat timer picks up the new level on its next tick.
-    setState(() => _speed = (_speed + delta).clamp(1, 9));
+    setState(() => _speed = (_speed + delta).clamp(1, 9).toInt());
   }
 
   @override

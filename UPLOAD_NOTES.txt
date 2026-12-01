@@ -1,26 +1,38 @@
-RoboCar GPS Controller - Updated Dashboard Project
+RoboCar GPS Controller — GitHub update package
 
-This package keeps the existing Flutter app and includes a redesigned home screen inspired by the provided RoboCar dashboard reference:
-- Graphite / amber dashboard styling with a compact RoboCar header.
-- Wi-Fi link / car-online state and car battery percentage in the header.
-- Two large Manual Mode and GPS Mode selection tiles.
-- Separate Activate Mode button; changing the selected mode stops existing drive/navigation and requires activation again.
-- Dark Esri basemap and labels/reference layer.
-- Separate Phone and Car map buttons to recenter on live phone GPS and car GPS telemetry.
-- Map taps choose a destination only when GPS mode is active; the GPS panel provides Travel and Return to Phone actions.
-- Manual 4-direction hold controls with repeated DRIVE commands and three speed levels.
-- Large Emergency Stop control.
-- Four ultrasonic sensor cards; red under 30 cm (car stop distance), yellow under 60 cm (car warning).
-- Bottom navigation for Home, Map, Sensors, Logs, and Settings.
-- Advanced GPS tools remain accessible for saved places and compass calibration.
+REPLACE THESE FILES at the same paths in your existing repository:
 
-Upload instructions:
-1. Download and extract this ZIP.
-2. Upload the CONTENTS of the extracted folder to the ROOT of the GitHub repository. Do not nest the project inside an extra directory.
-3. Confirm `pubspec.yaml` and `codemagic.yaml` are visible at the repository root.
-4. Commit and push the files.
-5. In CodeMagic, build the latest commit from the branch containing these files.
+1. codemagic.yaml
+2. android/settings.gradle
+3. android/build.gradle
+4. android/app/build.gradle
+5. android/gradle/wrapper/gradle-wrapper.properties
+6. android/gradle.properties
+7. scripts/setup.sh
+8. lib/car_link.dart
+9. lib/manual_control_card.dart
+10. README.md
+11. SETUP_GUIDE.md
 
-Build environment in this package: Flutter 3.24.5, Java 17, Kotlin Gradle plugin 1.9.22. The app UI changes have not been compiled in this environment, so verify the next CodeMagic build log before considering the APK build complete.
+Machine configuration:
+- Codemagic instance_type: mac_mini_m2
+- Linux is not selected because it is disabled in the user's current Codemagic machine selector.
+- Android APKs can be built on macOS M2; no Linux machine is required.
 
-Note: android/local.properties is machine-specific and is intentionally not included. Flutter normally generates it during a build.
+Android build versions:
+- Flutter 3.24.5
+- Java 17
+- Android Gradle Plugin 8.1.0
+- Gradle 8.1.1
+- Kotlin Gradle plugin 1.9.22
+
+Why these versions:
+Kotlin's compatibility table lists Kotlin Gradle Plugin 1.9.20–1.9.25 as fully supported through Gradle 8.1.1 and AGP 8.1.0. This avoids the previous suggested AGP 8.3.2 / Gradle 8.4 combination, which is outside that fully-supported range for Kotlin 1.9.22.
+
+Important:
+- Keep pubspec.yaml, the rest of lib/, AndroidManifest.xml, MainActivity.kt, and app resources unchanged.
+- scripts/setup.sh downloads the absent Gradle wrapper JAR during the cloud build and does not regenerate the Android project.
+- The app's release variant uses debug signing for testing only. A private release keystore is needed for store publishing.
+- If Codemagic stays at Waiting, the scripts have not started; this is machine allocation, not a Dart or Gradle compilation error.
+
+Upload the contents of the extracted project folder to the ROOT of the existing GitHub repository. Do not add an extra nested GPS_CAR-main directory. Make sure codemagic.yaml and pubspec.yaml appear side by side at repository root.

@@ -1,53 +1,31 @@
-# 🚀 GitHub + Codemagic Setup Guide
+# GitHub + CodeMagic setup guide
 
-## Step 1: After cloning, get the Gradle wrapper JAR
+## 1. Upload the updated files
 
-The `gradle-wrapper.jar` is not in source control (it's a binary).
-Run this once after cloning:
+Upload the replacement files from this package to the matching paths in the root of your existing GitHub repository. Do not create an extra nested `GPS_CAR-main` directory in the repository.
 
-```bash
-flutter pub get
-```
-Flutter will auto-install the Gradle wrapper. OR manually:
-```bash
-curl -L "https://raw.githubusercontent.com/gradle/gradle/v8.3.0/gradle/wrapper/gradle-wrapper.jar" \
-     -o android/gradle/wrapper/gradle-wrapper.jar
-```
+The replacement list is in `UPLOAD_NOTES.txt`.
 
-## Step 2: Update local.properties
+## 2. CodeMagic workflow
 
-Edit `android/local.properties` with your actual paths:
-```
-sdk.dir=/path/to/your/Android/Sdk
-flutter.sdk=/path/to/your/flutter
-```
+The workflow ID is `android-workflow`. It is configured to use `mac_mini_m2`, Flutter 3.24.5, and Java 17. Linux is intentionally not selected because it is disabled in the current CodeMagic account's machine selector.
 
-## Step 3: (Optional) Release Signing
+For automatic builds on pushes to `main`, ensure the GitHub webhook is enabled in CodeMagic: Application settings → Webhooks → Create webhook.
 
-1. Generate a keystore:
-```bash
-keytool -genkey -v -keystore robocar-release.jks -alias robocar \
-        -keyalg RSA -keysize 2048 -validity 10000
-```
-2. Fill in `android/key.properties` with your passwords
-3. **DO NOT commit key.properties or .jks to GitHub**
+You can also start a build manually from CodeMagic by selecting branch `main` and workflow `android-workflow`.
 
-## Step 4: Codemagic Setup
+## 3. Gradle wrapper
 
-1. Connect your GitHub repo to [codemagic.io](https://codemagic.io)
-2. Upload your keystore under **Code Signing → Android**
-3. Set environment variables:
-   - `CM_KEYSTORE_PASSWORD`
-   - `CM_KEY_PASSWORD`  
-   - `CM_KEY_ALIAS` = `robocar`
-4. Run the `android-release` workflow
+The repository does not include `gradle-wrapper.jar`. Before building, `scripts/setup.sh` downloads the Gradle 8.1.1 wrapper JAR from the Gradle GitHub repository, validates that it is a readable JAR, and makes `android/gradlew` executable. The script does not run `flutter create` and does not regenerate or overwrite Android project files.
 
-## Step 5: Build locally
+## 4. Build artifact
 
-```bash
-flutter pub get
-flutter run              # debug on connected phone
-flutter build apk --release  # release APK
-```
+After a successful build, download:
 
-Output: `build/app/outputs/flutter-apk/app-release.apk`
+`build/app/outputs/flutter-apk/app-release.apk`
+
+The release build currently uses Gradle's debug signing configuration for testing. Do not use that APK as a Play Store production release; configure a private release keystore in CodeMagic first.
+
+## 5. If the build remains on Waiting
+
+`Waiting` occurs before the YAML scripts run. Changing Gradle, Flutter, or Dart files cannot fix machine allocation. Keep the build on the available macOS M2 instance and contact CodeMagic support if it remains queued for an extended period.
