@@ -15,7 +15,7 @@ workflows:
     environment:
       flutter: 3.24.5
       java: 17
-      xcode: 27.2
+      xcode: 26.5
 
     cache:
       cache_paths:
