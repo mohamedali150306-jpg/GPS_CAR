@@ -275,7 +275,7 @@ class CarLink extends ChangeNotifier {
         _addLog('warn', 'Car rejected ${m['for']}: ${m['msg']} (${m['code']})');
         break;
       case 'event':
-        _parseEvent('${m['name']}', '${m['reason']}');
+        _parseEvent('${m['name']}', '${m['detail'] ?? m['reason'] ?? ''}');
         break;
     }
   }
