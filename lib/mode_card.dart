@@ -9,6 +9,7 @@ class ModeCard extends StatelessWidget {
   final CarMode current;
   final CarMode? activeMode;
   final bool connected;
+  final bool latched;
   final ValueChanged<CarMode> onChanged;
   final ValueChanged<CarMode> onActivate;
 
@@ -17,18 +18,20 @@ class ModeCard extends StatelessWidget {
     required this.current,
     required this.activeMode,
     required this.connected,
+    this.latched = false,
     required this.onChanged,
     required this.onActivate,
   });
 
   Widget _activateButton(CarMode m, String label, String activeLabel) {
     final on = activeMode == m;
+    final needsRearm = latched && on;
     return SizedBox(
       height: 42,
       child: ElevatedButton.icon(
-        onPressed: connected && !on ? () => onActivate(m) : null,
-        icon: Icon(on ? Icons.check_circle_rounded : Icons.power_settings_new_rounded, size: 17),
-        label: Text(on ? activeLabel : label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, letterSpacing: .3, fontSize: 11)),
+        onPressed: connected && (!on || latched) ? () => onActivate(m) : null,
+        icon: Icon(needsRearm ? Icons.restart_alt_rounded : on ? Icons.check_circle_rounded : Icons.power_settings_new_rounded, size: 17),
+        label: Text(needsRearm ? 'RE-ARM ' + (m == CarMode.manual ? 'MANUAL' : 'GPS') : on ? activeLabel : label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, letterSpacing: .3, fontSize: 11)),
         style: ElevatedButton.styleFrom(
           backgroundColor: on ? AppTheme.greenBg : AppTheme.blue,
           foregroundColor: on ? AppTheme.green : Colors.white,
