@@ -307,6 +307,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     current: _selected,
                     activeMode: _activeMode,
                     connected: connected,
+                    latched: _link.latched,
                     onChanged: _onModeChanged,
                     onActivate: _activateMode,
                   ),
@@ -315,7 +316,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     _CompactManualCard(
                       enabled: connected && _activeMode == CarMode.manual,
                       onDrive: _link.drive,
-                      onStop: _gps.stopAll,
                     ),
                   ] else ...[
                     _QuickGpsCard(
@@ -495,9 +495,8 @@ class _TopBar extends StatelessWidget {
 class _CompactManualCard extends StatefulWidget {
   final bool enabled;
   final void Function(double speed, double turn) onDrive;
-  final VoidCallback onStop;
 
-  const _CompactManualCard({required this.enabled, required this.onDrive, required this.onStop});
+  const _CompactManualCard({required this.enabled, required this.onDrive});
 
   @override
   State<_CompactManualCard> createState() => _CompactManualCardState();
@@ -538,7 +537,9 @@ class _CompactManualCardState extends State<_CompactManualCard> {
     _repeat?.cancel();
     _repeat = null;
     if (_held.isNotEmpty) setState(() => _held = '');
-    widget.onStop();
+    // Releasing a movement button is a normal zero-speed DRIVE command.
+    // Emergency STOP is reserved for the dedicated emergency-stop control.
+    widget.onDrive(0, 0);
   }
 
   @override
