@@ -69,7 +69,7 @@ class CarLink extends ChangeNotifier {
       if (uri.host.isEmpty) throw const FormatException('Invalid car address');
       if (uri.port == 81) uri = uri.replace(port: 80);
       _baseUri = uri.replace(path: '', query: null, fragment: null);
-      deviceName = uri.host + (uri.hasPort ? ':\${uri.port}' : '');
+      deviceName = uri.host + (uri.hasPort ? ':${uri.port}' : '');
       final status = await _request('/status').timeout(const Duration(seconds: 6));
       _parseStatus(status);
       state = LinkState.connected;
@@ -120,7 +120,7 @@ class CarLink extends ChangeNotifier {
     final response = await request.close().timeout(const Duration(seconds: 3));
     final body = await response.transform(utf8.decoder).join().timeout(const Duration(seconds: 3));
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw HttpException('HTTP \${response.statusCode}: $body', uri: uri);
+      throw HttpException('HTTP ${response.statusCode}: $body', uri: uri);
     }
     _lastRx = DateTime.now();
     _failedPolls = 0;
@@ -147,7 +147,7 @@ class CarLink extends ChangeNotifier {
   }
 
   void _parseStatus(Map<String, dynamic> m) {
-    final raw = '\${m['mode'] ?? 'manual'}'.toLowerCase();
+    final raw = '${m['mode'] ?? 'manual'}'.toLowerCase();
     mode = raw == 'gps' ? 'AUTO' : raw == 'cal' ? 'CAL' : 'MANUAL';
     hasFix = m['fix'] == true;
     if (hasFix) {
@@ -185,7 +185,7 @@ class CarLink extends ChangeNotifier {
   // The L298N drives the left and right motor pairs as two skid-steer channels.
   // The firmware accepts throttle s and turn t, not independent wheel values.
   void drive(double speed, double turn) =>
-      _send('/drive', {'s': '\${_pwm(speed)}', 't': '\${_pwm(turn)}'}, 'DRIVE');
+      _send('/drive', {'s': '${_pwm(speed)}', 't': '${_pwm(turn)}'}, 'DRIVE');
 
   void driveRaw(int left, int right) {
     final l = left.clamp(-driveMax, driveMax), r = right.clamp(-driveMax, driveMax);
