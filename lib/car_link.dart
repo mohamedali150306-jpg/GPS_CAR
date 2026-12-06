@@ -222,8 +222,7 @@ class CarLink extends ChangeNotifier {
   void home(double lat, double lon, {bool log = false, bool start = false}) => goTo(lat, lon);
 
   void calibrate() => _send('/cal', null, 'COMPASS_CALIBRATION');
-  void calibrateCancel() =>
-      _addLog('warn', 'This firmware completes compass calibration automatically after 12 seconds.');
+  void calibrateCancel() => _send('/manual', null, 'CANCEL_COMPASS_CALIBRATION');
 
   void addExternalLog(String type, String msg) => _addLog(type, msg);
 
