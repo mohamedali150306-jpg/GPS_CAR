@@ -200,7 +200,7 @@ class _GpsCardState extends State<GpsCard> {
 
               // compass
               const SizedBox(height: 12),
-              _smallBtn('Calibrate compass (rotate the car slowly for 15 s)',
+              _smallBtn('Calibrate compass (rotate the car slowly for 12 s)',
                   Icons.explore_outlined,
                   _l.connected ? _l.calibrate : null),
             ],
