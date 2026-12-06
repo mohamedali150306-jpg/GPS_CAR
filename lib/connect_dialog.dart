@@ -3,8 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'app_theme.dart';
 import 'car_link.dart';
 
-/// Asks for the car's address (IP printed on the car's Serial monitor, or
-/// robotcar.local) and returns it. The last address is remembered.
+/// Connects to the ESP32 HTTP server by IP address. The last address is remembered.
 class ConnectDialog extends StatefulWidget {
   final CarLink link;
   const ConnectDialog({super.key, required this.link});
