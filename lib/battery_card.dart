@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'app_theme.dart';
 
-// Car firmware: 2S pack, 6.0 V = 0 %, 8.4 V = 100 %, low-battery stop at 6.4 V (about 17 %)
-const int _kBattCritical = 17;
+// Supplied car: 3S LiPo, 10.5 V low threshold and 12.6 V full.
+const int _kBattCritical = 1;
 
 class BatteryCard extends StatefulWidget {
   final int              pct;
@@ -45,9 +45,9 @@ class _BatteryCardState extends State<BatteryCard>
     super.dispose();
   }
 
-  // ── Threshold mirrors config.h BATTERY_LOW_V (6.4 V) ─────────────────────
+  // ── Threshold mirrors config.h LOW_V (10.5 V for the 3S pack) ───────────
   bool get _isCritical =>
-      widget.connected && widget.pct <= _kBattCritical;
+      widget.connected && (widget.lowBattAlert || widget.pct <= _kBattCritical);
 
   Color get _fillColor {
     if (!widget.connected) return AppTheme.borderColor;
