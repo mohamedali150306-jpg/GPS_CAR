@@ -14,7 +14,7 @@ class ConnectDialog extends StatefulWidget {
 }
 
 class _ConnectDialogState extends State<ConnectDialog> {
-  final _ctrl = TextEditingController(text: 'robotcar.local');
+  final _ctrl = TextEditingController(text: '192.168.4.1');
 
   @override
   void initState() {
@@ -50,9 +50,9 @@ class _ConnectDialogState extends State<ConnectDialog> {
             ]),
             const SizedBox(height: 10),
             const Text(
-              '1. Turn on the phone hotspot (2.4 GHz).\n'
-              '2. Power the car — it joins the hotspot.\n'
-              '3. Enter its IP (see the hotspot\'s connected devices) or robotcar.local.',
+              '1. Join the car Wi-Fi network GPSCar (password: 12345678) if it is in access-point mode.\n'
+              '2. Otherwise connect your phone to the same 2.4 GHz hotspot configured in the ESP32 firmware.\n'
+              '3. Enter the car IP. The fallback access-point address is 192.168.4.1.',
               style: TextStyle(color: AppTheme.textMuted, fontSize: 12, height: 1.4),
             ),
             const SizedBox(height: 14),
@@ -62,7 +62,7 @@ class _ConnectDialogState extends State<ConnectDialog> {
               keyboardType: TextInputType.url,
               style: const TextStyle(color: AppTheme.textPrimary, fontFamily: 'monospace'),
               decoration: InputDecoration(
-                labelText: 'Car address (port ${CarLink.port})',
+                labelText: 'Car IP address (HTTP port ${CarLink.port})',
                 filled: true,
                 fillColor: AppTheme.bgDeep,
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
