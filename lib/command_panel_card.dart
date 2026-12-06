@@ -5,9 +5,7 @@ import 'app_theme.dart';
 import 'car_link.dart';
 import 'gps_controller.dart';
 
-/// One button per instruction the car understands. Each button shows the
-/// instruction NAME (e.g. MODE_MANUAL, GOTO, HOME_GO) so what you press is
-/// exactly what is sent to the ESP32 — see CarCommand in car_link.dart.
+/// Advanced controls for commands implemented by the supplied HTTP firmware.
 class CommandPanelCard extends StatefulWidget {
   final CarLink link;
   final GpsController gps;
@@ -20,7 +18,6 @@ class CommandPanelCard extends StatefulWidget {
 }
 
 class _CommandPanelCardState extends State<CommandPanelCard> {
-  final List<LatLng> _route = [];
   double _speed = .6;
   Timer? _hold;
 
@@ -59,18 +56,6 @@ class _CommandPanelCardState extends State<CommandPanelCard> {
     _hold!.cancel();
     _hold = null;
     _l.drive(0, 0);
-  }
-
-  Future<void> _homeSetPhone() async {
-    final p = await widget.gps.phonePosition();
-    if (p != null) _l.homeSet(p.latitude, p.longitude);
-  }
-
-  void _addWaypoint() {
-    final p = widget.mapPoint;
-    if (p == null) { _say('Tap the map to choose a point first.'); return; }
-    if (_route.length >= 20) { _say('Route is full (20 points).'); return; }
-    setState(() => _route.add(p));
   }
 
   @override
@@ -123,24 +108,11 @@ class _CommandPanelCardState extends State<CommandPanelCard> {
           _hold_(CarCommand.turnRight, on, 0, _speed),
         ]),
 
-        _section('NAVIGATE'),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          _btn(CarCommand.gotoTarget, on && pt != null, () => _l.goTo(pt!.latitude, pt.longitude),
-              sub: pt == null ? 'tap map first' : '${pt.latitude.toStringAsFixed(5)}, ${pt.longitude.toStringAsFixed(5)}'),
-          _btn(const CarCommand('ADD_WAYPOINT', 'Add map point', Icons.add_location_alt_rounded), pt != null, _addWaypoint,
-              sub: '${_route.length}/20 in route'),
-          _btn(CarCommand.waypoints, on && _route.isNotEmpty,
-              () => _l.sendWaypoints([for (final p in _route) (lat: p.latitude, lon: p.longitude)])),
-          _btn(const CarCommand('CLEAR_WAYPOINTS', 'Clear route', Icons.delete_sweep_rounded), _route.isNotEmpty,
-              () => setState(_route.clear)),
-        ]),
-
-        _section('HOME'),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          _btn(CarCommand.homeGo, on, () => _l.homeGo()),
-          _btn(CarCommand.homeSetPhone, on, _homeSetPhone),
-          _btn(CarCommand.homeSetCar, on, () => _l.homeSet()),
-        ]),
+        _section('GPS TARGET'),
+        _btn(CarCommand.gotoTarget, on && pt != null,
+            () => _l.goTo(pt!.latitude, pt.longitude),
+            sub: pt == null ? 'tap map first' : '${pt.latitude.toStringAsFixed(5)}, ${pt.longitude.toStringAsFixed(5)}',
+            wide: true),
 
         _section('COMPASS'),
         Wrap(spacing: 8, runSpacing: 8, children: [
