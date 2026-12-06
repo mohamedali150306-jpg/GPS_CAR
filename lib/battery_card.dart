@@ -47,7 +47,7 @@ class _BatteryCardState extends State<BatteryCard>
 
   // ── Threshold mirrors config.h LOW_V (10.5 V for the 3S pack) ───────────
   bool get _isCritical =>
-      widget.connected && (widget.lowBattAlert || widget.pct <= _kBattCritical);
+      widget.connected && widget.volts > 0 && (widget.lowBattAlert || widget.pct <= _kBattCritical);
 
   Color get _fillColor {
     if (!widget.connected) return AppTheme.borderColor;
