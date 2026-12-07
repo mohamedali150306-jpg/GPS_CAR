@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:http/http.dart' as http;
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -42,6 +44,10 @@ class _LiveMapCardState extends State<LiveMapCard> {
   String _locationMessage = 'Getting phone location…';
   bool _mapReady = false;
   bool _didInitialCenter = false;
+  final TextEditingController _searchController = TextEditingController();
+  List<_PlaceSearchResult> _searchResults = [];
+  bool _searching = false;
+  String? _searchError;
 
   @override
   void initState() {
@@ -128,6 +134,143 @@ class _LiveMapCardState extends State<LiveMapCard> {
     }
   }
 
+  Future<void> _searchPlaces(String rawQuery) async {
+    final query = rawQuery.trim();
+    if (query.isEmpty) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _searching = true;
+      _searchError = null;
+      _searchResults = [];
+    });
+    try {
+      final uri = Uri.https('nominatim.openstreetmap.org', '/search', {
+        'q': query,
+        'format': 'jsonv2',
+        'limit': '6',
+        'addressdetails': '1',
+      });
+      final response = await http.get(uri, headers: {
+        'User-Agent': 'RoboCarController/2.0 (location search)',
+        'Accept': 'application/json',
+      }).timeout(const Duration(seconds: 15));
+      if (response.statusCode != 200) {
+        throw Exception('Search service returned ${response.statusCode}');
+      }
+      final decoded = jsonDecode(response.body);
+      if (decoded is! List) throw const FormatException('Invalid search response');
+      final results = decoded
+          .whereType<Map<String, dynamic>>()
+          .map(_PlaceSearchResult.fromJson)
+          .whereType<_PlaceSearchResult>()
+          .toList();
+      if (!mounted) return;
+      setState(() {
+        _searchResults = results;
+        _searchError = results.isEmpty ? 'No places found. Try another name.' : null;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _searchError = 'Could not search. Check your internet connection.');
+    } finally {
+      if (mounted) setState(() => _searching = false);
+    }
+  }
+
+  void _chooseSearchResult(_PlaceSearchResult result) {
+    final point = LatLng(result.latitude, result.longitude);
+    setState(() {
+      _destination = point;
+      _searchResults = [];
+      _searchError = null;
+      _searchController.text = result.name;
+    });
+    if (_mapReady) _map.move(point, 16);
+    widget.onDestinationSelected?.call(point);
+    FocusScope.of(context).unfocus();
+  }
+
+  Widget _buildPlaceSearch() {
+    return Material(
+      elevation: 6,
+      color: AppTheme.bgPrimary,
+      borderRadius: BorderRadius.circular(13),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: _searchController,
+            textInputAction: TextInputAction.search,
+            onSubmitted: _searchPlaces,
+            style: const TextStyle(color: AppTheme.textPrimary, fontSize: 14),
+            decoration: InputDecoration(
+              hintText: 'Search places or addresses',
+              hintStyle: const TextStyle(color: AppTheme.textMuted, fontSize: 13),
+              prefixIcon: const Icon(Icons.search, color: AppTheme.blueLight),
+              suffixIcon: _searching
+                  ? const Padding(
+                      padding: EdgeInsets.all(13),
+                      child: SizedBox(
+                        width: 17,
+                        height: 17,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    )
+                  : IconButton(
+                      tooltip: 'Search',
+                      onPressed: () => _searchPlaces(_searchController.text),
+                      icon: const Icon(Icons.arrow_forward, color: AppTheme.blueLight),
+                    ),
+              filled: true,
+              fillColor: AppTheme.bgCard,
+              contentPadding: const EdgeInsets.symmetric(vertical: 13),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(13),
+                borderSide: BorderSide.none,
+              ),
+            ),
+          ),
+          if (_searchError != null)
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(_searchError!,
+                    style: const TextStyle(color: AppTheme.textMuted, fontSize: 12)),
+              ),
+            ),
+          if (_searchResults.isNotEmpty)
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 210),
+              child: ListView.separated(
+                shrinkWrap: true,
+                padding: EdgeInsets.zero,
+                itemCount: _searchResults.length,
+                separatorBuilder: (_, __) => Divider(
+                  height: 1,
+                  color: AppTheme.borderColor,
+                ),
+                itemBuilder: (context, index) {
+                  final result = _searchResults[index];
+                  return ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.location_on_outlined,
+                        color: AppTheme.blueLight),
+                    title: Text(result.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            color: AppTheme.textPrimary, fontSize: 12)),
+                    onTap: () => _chooseSearchResult(result),
+                  );
+                },
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   LatLng? get _car {
     final link = widget.link;
     if (!link.hasFix ||
@@ -212,6 +355,7 @@ class _LiveMapCardState extends State<LiveMapCard> {
   void dispose() {
     widget.link.removeListener(_refresh);
     _phoneSub?.cancel();
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -255,7 +399,9 @@ class _LiveMapCardState extends State<LiveMapCard> {
             ),
           ),
           Expanded(
-            child: FlutterMap(
+            child: Stack(
+              children: [
+                FlutterMap(
               mapController: _map,
               options: MapOptions(
                 initialCenter: _initialCenter,
@@ -326,6 +472,14 @@ class _LiveMapCardState extends State<LiveMapCard> {
                       onTap: () {},
                     ),
                   ],
+                ),
+              ],
+                ),
+                Positioned(
+                  top: 10,
+                  left: 10,
+                  right: 10,
+                  child: _buildPlaceSearch(),
                 ),
               ],
             ),
@@ -458,3 +612,22 @@ class _MapCenterButton extends StatelessWidget {
     );
   }
 }
+
+class _PlaceSearchResult {
+  final String name;
+  final double latitude;
+  final double longitude;
+
+  const _PlaceSearchResult(this.name, this.latitude, this.longitude);
+
+  static _PlaceSearchResult? fromJson(Map<String, dynamic> json) {
+    final latitude = double.tryParse('${json['lat'] ?? ''}');
+    final longitude = double.tryParse('${json['lon'] ?? ''}');
+    final displayName = json['display_name']?.toString();
+    if (latitude == null || longitude == null || displayName == null) return null;
+    final parts = displayName.split(',').map((part) => part.trim()).toList();
+    final name = parts.take(3).join(', ');
+    return _PlaceSearchResult(name, latitude, longitude);
+  }
+}
+
