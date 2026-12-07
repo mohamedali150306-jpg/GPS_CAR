@@ -260,6 +260,7 @@ class _LiveMapCardState extends State<LiveMapCard> {
               options: MapOptions(
                 initialCenter: _initialCenter,
                 initialZoom: 16,
+                maxZoom: 19,
                 onMapReady: () {
                   if (!mounted) return;
                   setState(() => _mapReady = true);
@@ -272,18 +273,13 @@ class _LiveMapCardState extends State<LiveMapCard> {
                 },
               ),
               children: [
-                // Dark-gray Esri basemap with a separate labels/reference layer.
+                // OpenStreetMap raster tiles. The URL uses z/x/y order.
+                // Keep the app package name as the identifying User-Agent.
                 TileLayer(
-                  urlTemplate:
-                      'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                   userAgentPackageName: 'com.example.robocar_controller',
-                  maxNativeZoom: 16,
-                ),
-                TileLayer(
-                  urlTemplate:
-                      'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
-                  userAgentPackageName: 'com.example.robocar_controller',
-                  maxNativeZoom: 16,
+                  maxNativeZoom: 19,
+                  maxZoom: 19,
                 ),
                 if (car != null && _destination != null)
                   PolylineLayer(
@@ -326,7 +322,7 @@ class _LiveMapCardState extends State<LiveMapCard> {
                 RichAttributionWidget(
                   attributions: [
                     TextSourceAttribution(
-                      'Map tiles: Esri',
+                      '© OpenStreetMap contributors',
                       onTap: () {},
                     ),
                   ],
