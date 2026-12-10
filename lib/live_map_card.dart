@@ -340,8 +340,17 @@ class _LiveMapCardState extends State<LiveMapCard> {
   }
 
   void _centerOnCar() {
+    if (!_mapReady) return;
     final car = _car;
-    if (!_mapReady || car == null) return;
+    if (car == null) {
+      final message = !widget.link.connected
+          ? 'Connect to the ESP32 first.'
+          : 'Car GPS fix unavailable (satellites: ${widget.link.sats}). Take the car outdoors and wait for GPS.';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message), duration: const Duration(seconds: 4)),
+      );
+      return;
+    }
     _map.move(car, 16);
   }
 
@@ -440,7 +449,11 @@ class _LiveMapCardState extends State<LiveMapCard> {
                 Icon(Icons.circle, size: 8, color: car != null ? AppTheme.green : AppTheme.yellow),
                 const SizedBox(width: 5),
                 Text(
-                  car != null ? 'Car GPS fix' : 'Waiting for car GPS',
+                  car != null
+                      ? 'Car GPS fix • ${widget.link.sats} sats'
+                      : widget.link.connected
+                          ? 'Waiting for GPS • ${widget.link.sats} sats'
+                          : 'ESP32 not connected',
                   style: const TextStyle(color: AppTheme.textMuted, fontSize: 10),
                 ),
               ],
@@ -506,7 +519,9 @@ class _LiveMapCardState extends State<LiveMapCard> {
                           icon: Icons.directions_car_filled,
                           label: 'Car',
                           tooltip: 'Center map on car',
-                          enabled: _mapReady && car != null,
+                          // Keep the button accessible so it can explain why
+                          // the car cannot be centered when GPS has no fix.
+                          enabled: _mapReady,
                           onPressed: _centerOnCar,
                         ),
                       ],
