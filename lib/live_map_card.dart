@@ -1,15 +1,14 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
-import 'package:http/http.dart' as http;
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
 import 'app_theme.dart';
 import 'car_link.dart';
+import 'house_map.dart';
 import 'gps_controller.dart';
 import 'places_store.dart';
 
@@ -45,10 +44,7 @@ class _LiveMapCardState extends State<LiveMapCard> {
   String _locationMessage = 'Getting phone location…';
   bool _mapReady = false;
   bool _didInitialCenter = false;
-  final TextEditingController _searchController = TextEditingController();
-  List<_PlaceSearchResult> _searchResults = [];
-  bool _searching = false;
-  String? _searchError;
+  static const double _focusZoom = 21;   // close zoom for a house-size map
 
   @override
   void initState() {
@@ -79,7 +75,7 @@ class _LiveMapCardState extends State<LiveMapCard> {
 
     _didInitialCenter = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _mapReady) _map.move(target, 16);
+      if (mounted && _mapReady) _map.move(target, _focusZoom);
     });
   }
 
@@ -135,143 +131,6 @@ class _LiveMapCardState extends State<LiveMapCard> {
     }
   }
 
-  Future<void> _searchPlaces(String rawQuery) async {
-    final query = rawQuery.trim();
-    if (query.isEmpty) return;
-    FocusScope.of(context).unfocus();
-    setState(() {
-      _searching = true;
-      _searchError = null;
-      _searchResults = [];
-    });
-    try {
-      final uri = Uri.https('nominatim.openstreetmap.org', '/search', {
-        'q': query,
-        'format': 'jsonv2',
-        'limit': '6',
-        'addressdetails': '1',
-      });
-      final response = await http.get(uri, headers: {
-        'User-Agent': 'RoboCarController/2.0 (location search)',
-        'Accept': 'application/json',
-      }).timeout(const Duration(seconds: 15));
-      if (response.statusCode != 200) {
-        throw Exception('Search service returned ${response.statusCode}');
-      }
-      final decoded = jsonDecode(response.body);
-      if (decoded is! List) throw const FormatException('Invalid search response');
-      final results = decoded
-          .whereType<Map<String, dynamic>>()
-          .map(_PlaceSearchResult.fromJson)
-          .whereType<_PlaceSearchResult>()
-          .toList();
-      if (!mounted) return;
-      setState(() {
-        _searchResults = results;
-        _searchError = results.isEmpty ? 'No places found. Try another name.' : null;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _searchError = 'Could not search. Check your internet connection.');
-    } finally {
-      if (mounted) setState(() => _searching = false);
-    }
-  }
-
-  void _chooseSearchResult(_PlaceSearchResult result) {
-    final point = LatLng(result.latitude, result.longitude);
-    setState(() {
-      _destination = point;
-      _searchResults = [];
-      _searchError = null;
-      _searchController.text = result.name;
-    });
-    if (_mapReady) _map.move(point, 16);
-    widget.onDestinationSelected?.call(point);
-    FocusScope.of(context).unfocus();
-  }
-
-  Widget _buildPlaceSearch() {
-    return Material(
-      elevation: 6,
-      color: AppTheme.bgPrimary,
-      borderRadius: BorderRadius.circular(13),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TextField(
-            controller: _searchController,
-            textInputAction: TextInputAction.search,
-            onSubmitted: _searchPlaces,
-            style: const TextStyle(color: AppTheme.textPrimary, fontSize: 14),
-            decoration: InputDecoration(
-              hintText: 'Search places or addresses',
-              hintStyle: const TextStyle(color: AppTheme.textMuted, fontSize: 13),
-              prefixIcon: const Icon(Icons.search, color: AppTheme.blueLight),
-              suffixIcon: _searching
-                  ? const Padding(
-                      padding: EdgeInsets.all(13),
-                      child: SizedBox(
-                        width: 17,
-                        height: 17,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                    )
-                  : IconButton(
-                      tooltip: 'Search',
-                      onPressed: () => _searchPlaces(_searchController.text),
-                      icon: const Icon(Icons.arrow_forward, color: AppTheme.blueLight),
-                    ),
-              filled: true,
-              fillColor: AppTheme.bgCard,
-              contentPadding: const EdgeInsets.symmetric(vertical: 13),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(13),
-                borderSide: BorderSide.none,
-              ),
-            ),
-          ),
-          if (_searchError != null)
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(_searchError!,
-                    style: const TextStyle(color: AppTheme.textMuted, fontSize: 12)),
-              ),
-            ),
-          if (_searchResults.isNotEmpty)
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 210),
-              child: ListView.separated(
-                shrinkWrap: true,
-                padding: EdgeInsets.zero,
-                itemCount: _searchResults.length,
-                separatorBuilder: (_, __) => Divider(
-                  height: 1,
-                  color: AppTheme.borderColor,
-                ),
-                itemBuilder: (context, index) {
-                  final result = _searchResults[index];
-                  return ListTile(
-                    dense: true,
-                    leading: const Icon(Icons.location_on_outlined,
-                        color: AppTheme.blueLight),
-                    title: Text(result.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            color: AppTheme.textPrimary, fontSize: 12)),
-                    onTap: () => _chooseSearchResult(result),
-                  );
-                },
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
   LatLng? get _car {
     final link = widget.link;
     if (!link.hasFix ||
@@ -282,9 +141,6 @@ class _LiveMapCardState extends State<LiveMapCard> {
     }
     return LatLng(link.carLat, link.carLon);
   }
-
-  LatLng get _initialCenter =>
-      _car ?? _phone ?? const LatLng(30.0444, 31.2357);
 
   // The ESP32 compass reports 0° = north and increases clockwise.
   // Keep the map north-up and rotate only the car symbol.
@@ -336,7 +192,7 @@ class _LiveMapCardState extends State<LiveMapCard> {
   void _centerOnPhone() {
     final phone = _phone;
     if (!_mapReady || phone == null) return;
-    _map.move(phone, 16);
+    _map.move(phone, _focusZoom);
   }
 
   void _centerOnCar() {
@@ -351,7 +207,7 @@ class _LiveMapCardState extends State<LiveMapCard> {
       );
       return;
     }
-    _map.move(car, 16);
+    _map.move(car, _focusZoom);
   }
 
   List<Marker> _markers() {
@@ -412,7 +268,6 @@ class _LiveMapCardState extends State<LiveMapCard> {
   void dispose() {
     widget.link.removeListener(_refresh);
     _phoneSub?.cancel();
-    _searchController.dispose();
     super.dispose();
   }
 
@@ -465,9 +320,13 @@ class _LiveMapCardState extends State<LiveMapCard> {
                 FlutterMap(
               mapController: _map,
               options: MapOptions(
-                initialCenter: _initialCenter,
-                initialZoom: 16,
-                maxZoom: 19,
+                initialCameraFit: CameraFit.bounds(
+                  bounds: HouseMap.bounds,
+                  padding: const EdgeInsets.all(8),
+                ),
+                maxZoom: 23,
+                backgroundColor: AppTheme.bgPrimary,
+                cameraConstraint: CameraConstraint.containCenter(bounds: HouseMap.bounds),
                 onMapReady: () {
                   if (!mounted) return;
                   setState(() => _mapReady = true);
@@ -480,13 +339,14 @@ class _LiveMapCardState extends State<LiveMapCard> {
                 },
               ),
               children: [
-                // OpenStreetMap raster tiles. The URL uses z/x/y order.
-                // Keep the app package name as the identifying User-Agent.
-                TileLayer(
-                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                  userAgentPackageName: 'com.example.robocar_controller',
-                  maxNativeZoom: 19,
-                  maxZoom: 19,
+                // Your own house map instead of the world map.
+                OverlayImageLayer(
+                  overlayImages: [
+                    OverlayImage(
+                      bounds: HouseMap.bounds,
+                      imageProvider: const AssetImage(HouseMap.asset),
+                    ),
+                  ],
                 ),
                 if (car != null && _destination != null)
                   PolylineLayer(
@@ -528,21 +388,7 @@ class _LiveMapCardState extends State<LiveMapCard> {
                     ),
                   ),
                 ),
-                RichAttributionWidget(
-                  attributions: [
-                    TextSourceAttribution(
-                      '© OpenStreetMap contributors',
-                      onTap: () {},
-                    ),
-                  ],
-                ),
               ],
-                ),
-                Positioned(
-                  top: 10,
-                  left: 10,
-                  right: 10,
-                  child: _buildPlaceSearch(),
                 ),
               ],
             ),
@@ -675,22 +521,3 @@ class _MapCenterButton extends StatelessWidget {
     );
   }
 }
-
-class _PlaceSearchResult {
-  final String name;
-  final double latitude;
-  final double longitude;
-
-  const _PlaceSearchResult(this.name, this.latitude, this.longitude);
-
-  static _PlaceSearchResult? fromJson(Map<String, dynamic> json) {
-    final latitude = double.tryParse('${json['lat'] ?? ''}');
-    final longitude = double.tryParse('${json['lon'] ?? ''}');
-    final displayName = json['display_name']?.toString();
-    if (latitude == null || longitude == null || displayName == null) return null;
-    final parts = displayName.split(',').map((part) => part.trim()).toList();
-    final name = parts.take(3).join(', ');
-    return _PlaceSearchResult(name, latitude, longitude);
-  }
-}
-
