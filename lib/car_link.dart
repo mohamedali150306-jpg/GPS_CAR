@@ -149,7 +149,7 @@ class CarLink extends ChangeNotifier {
   void _parseStatus(Map<String, dynamic> m) {
     final raw = '${m['mode'] ?? 'manual'}'.toLowerCase();
     mode = raw == 'gps' ? 'AUTO' : raw == 'cal' ? 'CAL' : 'MANUAL';
-    hasFix = m['fix'] == true;
+    hasFix = m['fix'] == 1 || m['fix'] == true;
     if (hasFix) {
       carLat = (m['lat'] as num?)?.toDouble() ?? carLat;
       carLon = (m['lon'] as num?)?.toDouble() ?? carLon;
@@ -161,8 +161,8 @@ class CarLink extends ChangeNotifier {
     batteryVolts = (m['volts'] as num?)?.toDouble() ?? 0;
     // 3S LiPo estimate: 10.5 V low threshold and 12.6 V full.
     batteryPct = (((batteryVolts - 10.5) / 2.1) * 100).round().clamp(0, 100).toInt();
-    lowBattAlert = m['low'] == true || (batteryVolts > 0 && batteryVolts <= 10.5);
-    safetyReason = m['obs_off'] == true ? 'OBSTACLE_OVERRIDE' : 'NONE';
+    lowBattAlert = m['low'] == 1 || m['low'] == true || (batteryVolts > 0 && batteryVolts <= 10.5);
+    safetyReason = (m['obs_off'] == 1 || m['obs_off'] == true) ? 'OBSTACLE_OVERRIDE' : 'NONE';
     safetyStop = false;
     avoiding = false;
     latched = false;
