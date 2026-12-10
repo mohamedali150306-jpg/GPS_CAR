@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -285,6 +286,53 @@ class _LiveMapCardState extends State<LiveMapCard> {
   LatLng get _initialCenter =>
       _car ?? _phone ?? const LatLng(30.0444, 31.2357);
 
+  // The ESP32 compass reports 0° = north and increases clockwise.
+  // Keep the map north-up and rotate only the car symbol.
+  double get _carHeading {
+    final raw = widget.link.heading;
+    if (!raw.isFinite) return 0;
+    return ((raw % 360) + 360) % 360;
+  }
+
+  String get _carHeadingLabel {
+    final heading = _carHeading;
+    const directions = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+    final index = ((heading + 22.5) / 45).floor() % 8;
+    return '${heading.round()}° ${directions[index]}';
+  }
+
+  Widget _carMarker() => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Transform.rotate(
+            angle: _carHeading * math.pi / 180,
+            child: const Icon(
+              Icons.navigation_rounded,
+              color: AppTheme.blueLight,
+              size: 30,
+              shadows: [
+                Shadow(color: Colors.black87, blurRadius: 5),
+              ],
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+            decoration: BoxDecoration(
+              color: AppTheme.bgPrimary.withOpacity(.9),
+              borderRadius: BorderRadius.circular(4),
+            ),
+            child: const Text(
+              'CAR',
+              style: TextStyle(
+                color: AppTheme.blueLight,
+                fontSize: 8,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ],
+      );
+
   void _centerOnPhone() {
     final phone = _phone;
     if (!_mapReady || phone == null) return;
@@ -305,7 +353,7 @@ class _LiveMapCardState extends State<LiveMapCard> {
         point: car,
         width: 48,
         height: 48,
-        child: _marker(Icons.directions_car_filled, AppTheme.blueLight, 'CAR'),
+        child: _carMarker(),
       ));
     }
     if (_phone != null) {
@@ -493,7 +541,7 @@ class _LiveMapCardState extends State<LiveMapCard> {
                   child: Text(
                     car == null
                         ? 'Car: waiting for valid GPS telemetry'
-                        : 'Car: ${car.latitude.toStringAsFixed(5)}, ${car.longitude.toStringAsFixed(5)}',
+                        : 'Car: ${car.latitude.toStringAsFixed(5)}, ${car.longitude.toStringAsFixed(5)}  •  Heading: $_carHeadingLabel',
                     style: const TextStyle(color: AppTheme.textPrimary, fontSize: 10),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
